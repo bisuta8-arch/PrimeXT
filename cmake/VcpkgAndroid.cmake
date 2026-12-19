@@ -33,7 +33,7 @@ if(VCPKG_TARGET_ANDROID)
         set(VCPKG_TARGET_TRIPLET "x86-android" CACHE STRING "" FORCE)
     else()
         message(FATAL_ERROR
-            "Unsupported ANDROID_ABI=''${ANDROID_ABI}''. "
+            "Unsupported ANDROID_ABI='${ANDROID_ABI}'. "
             "Supported ABIs: arm64-v8a, armeabi-v7a, x86_64, x86.")
     endif()
 
