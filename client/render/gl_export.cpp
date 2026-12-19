@@ -15,6 +15,7 @@ GNU General Public License for more details.
 
 #define EXTERN
 #include "gl_export.h"
+#include "gl_platform_backend.h"
 #include "gl_common.h"
 #include "gl_local.h"
 #include <stringlib.h>
@@ -1018,6 +1019,8 @@ bool GL_Init( void )
 {
 	R_InitRefState();
 	GL_InitExtensions();
+	if (!GL_PlatformBackend_Init())
+		g_fRenderInitialized = false;
 	BuildGammaTable();
 	R_LoadIdentity();
 
