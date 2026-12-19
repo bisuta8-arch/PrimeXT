@@ -1,5 +1,5 @@
 name: nightly-builds
-on: 
+on:
   push:
     paths-ignore:
       - 'documentation/**'
@@ -7,7 +7,7 @@ on:
     paths-ignore:
       - 'documentation/**'
   workflow_dispatch:
-  
+
 permissions:
   contents: write
 
@@ -23,6 +23,10 @@ jobs:
             build_conf: Debug
             devenv_arch: amd64_x86
           - os: windows-2022
+            cmake_preset: windows-x86-release
+            build_conf: RelWithDebInfo
+            devenv_arch: amd64_x86
+          - os: windows-2022
             cmake_preset: windows-x64-debug
             build_conf: Debug
             devenv_arch: amd64
@@ -36,7 +40,6 @@ jobs:
             devenv_arch: none
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Enables the vcpkg dependency graph integration.
       VCPKG_FEATURE_FLAGS: dependencygraph
     steps:
       - name: Obtain running job information
@@ -49,69 +52,56 @@ jobs:
           fetch-depth: 0
 
       - name: Create build environment
-        run: cmake -E make_directory ${{ github.workspace }}/build
+        run: cmake -E make_directory "${{ github.workspace }}/build"
 
       - uses: TheMrMilchmann/setup-msvc-dev@v4
         if: runner.os == 'Windows'
         with:
           arch: ${{ matrix.devenv_arch }}
 
-      # We need this because previous step overwrites VCPKG_ROOT envvar on Windows runners 
       - name: Setup vcpkg-related environment variables
         uses: actions/github-script@v7
         with:
           script: |
-            core.exportVariable('VCPKG_ROOT', `${process.env.GITHUB_WORKSPACE}/external/vcpkg`.replaceAll('\\', '/'));
-            core.exportVariable('VCPKG_DEFAULT_BINARY_CACHE', `${process.env.GITHUB_WORKSPACE}/external/vcpkg/bincache`.replaceAll('\\', '/'));
+            core.exportVariable('VCPKG_ROOT', `${process.env.GITHUB_WORKSPACE}/external/vcpkg`.replaceAll('\\\\', '/'));
+            core.exportVariable('VCPKG_DEFAULT_BINARY_CACHE', `${process.env.GITHUB_WORKSPACE}/external/vcpkg/bincache`.replaceAll('\\\\', '/'));
 
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install gcc-multilib g++-multilib cmake
-          sudo apt-get install qtbase5-dev
+          sudo apt-get install -y gcc-multilib g++-multilib cmake qtbase5-dev
 
       - name: Install ninja-build tool
         uses: seanmiddleditch/gha-setup-ninja@v4
 
-      - name: "Create directory '${{ env.VCPKG_DEFAULT_BINARY_CACHE }}'"
+      - name: Create vcpkg binary cache directory
         shell: bash
-        run: mkdir -p ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+        run: mkdir -p "${{ env.VCPKG_DEFAULT_BINARY_CACHE }}"
 
-      # Restore vcpkg from the GitHub Action cache service. Note that packages are restored by vcpkg's binary caching
-      # when it is being run afterwards by CMake.
       - name: Restoring cached vcpkg assets
         id: vcpkg-cache-restore
         uses: actions/cache/restore@v4
         with:
-          # The first path is the location of vcpkg: it contains the vcpkg executable and data files, as long as the
-          # built package archives (aka binary cache) which are located by VCPKG_DEFAULT_BINARY_CACHE env var.
-          # The other paths starting with '!' are exclusions: they contain termporary files generated during the build of the installed packages.
           path: |
             ${{ env.VCPKG_ROOT }}
             !${{ env.VCPKG_ROOT }}/buildtrees
             !${{ env.VCPKG_ROOT }}/packages
             !${{ env.VCPKG_ROOT }}/downloads
             !${{ env.VCPKG_ROOT }}/installed
-          # The key is composed in a way that it gets properly invalidated whenever a different version of vcpkg is being used.
           key: vcpkg-${{ hashFiles('.git/modules/external/vcpkg/HEAD') }}-${{ runner.os }}-${{ env.GITHUB_JOB_ID }}
           restore-keys: vcpkg-${{ hashFiles('.git/modules/external/vcpkg/HEAD') }}-${{ runner.os }}
 
       - name: Configure CMake
-        working-directory: ${{ github.workspace }}/build
-        run: cmake "${{ github.workspace }}" -DVCPKG_FORCE_USE_SUBMODULE_DIST=ON --preset ${{ matrix.cmake_preset }}
+        run: cmake --preset ${{ matrix.cmake_preset }} -DVCPKG_FORCE_USE_SUBMODULE_DIST=ON
 
       - name: Build
-        working-directory: ${{ github.workspace }}/build
-        run: cmake --build . --parallel $(nproc)
+        run: cmake --build build --parallel
 
       - name: Prepare artifacts
         shell: bash
         run: |
-          ls -l build/
-          mkdir artifacts/
-          mkdir -p publish/primext/bin
-          mkdir -p publish/primext/devkit
+          mkdir -p artifacts publish/primext/bin publish/primext/devkit
           cp -r build/${{ matrix.build_conf }}/primext/* publish/primext/
           cp build/${{ matrix.build_conf }}/primext_run publish/ || true
           cp build/${{ matrix.build_conf }}/primext.exe publish/ || true
@@ -120,15 +110,13 @@ jobs:
       - name: Pack artifact files to archive (Linux)
         if: runner.os == 'Linux'
         run: |
-          pushd publish
-          zip -r ../artifacts/primext-${{ matrix.cmake_preset }}.zip ./*
-          popd
+          cd publish
+          zip -r ../artifacts/primext-${{ matrix.cmake_preset }}.zip ./
 
-      # we forced to do this split because Git on Windows can't use zip, bruh
       - name: Pack artifact files to archive (Windows)
         if: runner.os == 'Windows'
-        run: |
-          Compress-Archive -Path publish\* -Destination artifacts\primext-${{ matrix.cmake_preset }}.zip
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath artifacts/primext-${{ matrix.cmake_preset }}.zip
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -149,11 +137,11 @@ jobs:
           key: ${{ steps.vcpkg-cache-restore.outputs.cache-primary-key }}
 
   build-android:
-    runs-on: ubuntu-latest
-    continue-on-error: true
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
-        conf: [Debug]
+        conf: [Debug, Release]
     env:
       BUILD_TYPE: ${{ matrix.conf }}
     steps:
@@ -163,41 +151,44 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install gcc-multilib g++-multilib cmake ninja-build
-
       - name: Setup Java
-        uses: actions/setup-java@v3.6.0
+        uses: actions/setup-java@v4
         with:
-          distribution: 'microsoft'
+          distribution: temurin
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v2
+        uses: android-actions/setup-android@v3
 
-      - name: Build
-        run: chmod +x ./gradlew && ./gradlew assembleDebug
+      - name: Install Android NDK
+        run: sdkmanager "ndk;26.1.10909125"
+
+      - name: Build Android APK
         working-directory: android
-        env:
-          ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/26.1.10909125
-
-      - name: Prepare artifacts
         run: |
-          mkdir artifacts/
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/primext-debug.apk
+          chmod +x ./gradlew
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.1.10909125"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          ./gradlew --no-daemon "assemble${{ matrix.conf }}"
 
-      - name: Upload artifacts
+      - name: Prepare Android artifact
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          APK="$(find android/app/build/outputs/apk/${{ matrix.conf == 'Release' && 'release' || 'debug' }} -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          cp "$APK" "artifacts/primext-android-${{ matrix.conf }}.apk"
+
+      - name: Upload Android artifact
         uses: actions/upload-artifact@v4
         with:
-          name: artifact-android-debug
-          path: artifacts/*
+          name: artifact-android-${{ matrix.conf }}
+          path: artifacts/*.apk
 
   release:
     name: release-builds
     runs-on: ubuntu-latest
-    needs: [build-generic]
+    needs: [build-generic, build-android]
     if: ${{ github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
     steps:
       - name: Fetch artifacts
