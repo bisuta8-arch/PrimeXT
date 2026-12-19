@@ -175,6 +175,9 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v2
+        with:
+          # The legacy 'tools' SDK package is no longer published by Google.
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 ndk;26.1.10909125'
 
       - name: Build
         run: chmod +x ./gradlew && ./gradlew assembleDebug
