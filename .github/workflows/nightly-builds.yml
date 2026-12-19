@@ -102,8 +102,7 @@ jobs:
         run: cmake "${{ github.workspace }}" -DVCPKG_FORCE_USE_SUBMODULE_DIST=ON --preset ${{ matrix.cmake_preset }}
 
       - name: Build
-        working-directory: ${{ github.workspace }}/build
-        run: cmake --build . --parallel $(nproc)
+        run: cmake --build "${{ github.workspace }}/build/${{ matrix.cmake_preset }}" --config ${{ matrix.build_conf }} --parallel 2
 
       - name: Prepare artifacts
         shell: bash
@@ -112,9 +111,9 @@ jobs:
           mkdir artifacts/
           mkdir -p publish/primext/bin
           mkdir -p publish/primext/devkit
-          cp -r build/${{ matrix.build_conf }}/primext/* publish/primext/
-          cp build/${{ matrix.build_conf }}/primext_run publish/ || true
-          cp build/${{ matrix.build_conf }}/primext.exe publish/ || true
+          cp -r build/${{ matrix.cmake_preset }}/${{ matrix.build_conf }}/primext/* publish/primext/
+          cp build/${{ matrix.cmake_preset }}/${{ matrix.build_conf }}/primext_run publish/ || true
+          cp build/${{ matrix.cmake_preset }}/${{ matrix.build_conf }}/primext.exe publish/ || true
           cp -r game_dir/* publish/primext
 
       - name: Pack artifact files to archive (Linux)
