@@ -1019,7 +1019,7 @@ bool GL_Init( void )
 {
 	R_InitRefState();
 	GL_InitExtensions();
-	if (!GL_PlatformBackend_Init())
+	if (g_fRenderInitialized && !GL_PlatformBackend_Init())
 		g_fRenderInitialized = false;
 	BuildGammaTable();
 	R_LoadIdentity();
