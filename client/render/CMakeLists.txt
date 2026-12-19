@@ -1,6 +1,30 @@
 cmake_minimum_required(VERSION 3.19)
 
 project(renderer)
+
+# Keep the desktop OpenGL path intact while selecting the Android compatibility
+# backend explicitly. Android currently targets the GLES 1.x NanoGL bridge;
+# this is not a native GLES2 renderer.
+set(PRIMEXT_RENDERER_BACKEND "AUTO" CACHE STRING "Renderer backend: AUTO, OPENGL, or GLES1_NANOGL")
+set_property(CACHE PRIMEXT_RENDERER_BACKEND PROPERTY STRINGS AUTO OPENGL GLES1_NANOGL)
+
+if(ANDROID)
+	if(PRIMEXT_RENDERER_BACKEND STREQUAL "AUTO")
+		set(PRIMEXT_RENDERER_BACKEND "GLES1_NANOGL")
+	endif()
+	if(NOT PRIMEXT_RENDERER_BACKEND STREQUAL "GLES1_NANOGL")
+		message(FATAL_ERROR "Android currently supports only the GLES1_NANOGL compatibility backend")
+	endif()
+	add_compile_definitions(PRIMEXT_BACKEND_GLES1_NANOGL=1)
+else()
+	if(PRIMEXT_RENDERER_BACKEND STREQUAL "AUTO")
+		set(PRIMEXT_RENDERER_BACKEND "OPENGL")
+	endif()
+	if(NOT PRIMEXT_RENDERER_BACKEND STREQUAL "OPENGL")
+		message(FATAL_ERROR "GLES1_NANOGL backend is Android-only")
+	endif()
+	add_compile_definitions(PRIMEXT_BACKEND_OPENGL=1)
+endif()
 include(CheckIncludeFile)
 include(CompilerRuntime)
 check_include_file("tgmath.h" HAVE_TGMATH_H)
