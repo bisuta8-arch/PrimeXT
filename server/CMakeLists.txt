@@ -187,7 +187,10 @@ if(ENABLE_PHYSX)
 	)
 endif()
 
-if(XASH_ANDROID)
+# Android platform integration. CMake toolchains set ANDROID; XASH_ANDROID remains
+# supported for external engine build systems that pass the legacy variable.
+if(ANDROID OR XASH_ANDROID)
+	target_compile_definitions(${PROJECT_NAME} PRIVATE XASH_ANDROID=1)
 	target_link_libraries(${PROJECT_NAME} PRIVATE log)
 endif()
 
