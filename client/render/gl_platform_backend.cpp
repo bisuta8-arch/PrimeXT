@@ -23,20 +23,20 @@ bool GL_PlatformBackend_Init(void)
 
 	if (!strstr(version, "OpenGL ES") && !strstr(renderer, "NanoGL"))
 	{
-		ALERT(at_error, "PrimeXT: Android GLES1/NanoGL backend requires an OpenGL ES context or NanoGL renderer (got '%s', '%s')\n",
+		gEngfuncs.Con_Printf( "PrimeXT: Android GLES1/NanoGL backend requires an OpenGL ES context or NanoGL renderer (got '%s', '%s')\n",
 			version, renderer);
 		return false;
 	}
 
-	ALERT(at_aiconsole, "PrimeXT: Android GLES1/NanoGL compatibility backend selected (%s)\n",
+	gEngfuncs.Con_Printf( "PrimeXT: Android GLES1/NanoGL compatibility backend selected (%s)\n",
 		version[0] ? version : renderer);
 	return true;
 #elif defined(PRIMEXT_BACKEND_OPENGL)
-	ALERT(at_aiconsole, "PrimeXT: desktop OpenGL backend selected (%s)\n",
+	gEngfuncs.Con_Printf( "PrimeXT: desktop OpenGL backend selected (%s)\n",
 		glConfig.version_string ? glConfig.version_string : "unknown GL version");
 	return true;
 #else
-	ALERT(at_error, "PrimeXT: no renderer backend was selected at build time\n");
+	gEngfuncs.Con_Printf( "PrimeXT: no renderer backend was selected at build time\n");
 	return false;
 #endif
 }
