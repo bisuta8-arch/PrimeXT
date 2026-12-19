@@ -123,6 +123,12 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
 	CLIENT_DLL=1
 )
 
+# Android platform integration: expose the platform define to game code and link logcat.
+if(ANDROID)
+	target_compile_definitions(${PROJECT_NAME} PRIVATE XASH_ANDROID=1)
+	target_link_libraries(${PROJECT_NAME} PRIVATE log)
+endif()
+
 if(NOT MSVC)
 	target_compile_options(${PROJECT_NAME} PRIVATE -fno-exceptions) # GCC/Clang flag
 	target_compile_options(${PROJECT_NAME} PRIVATE -Wno-write-strings) # GCC/Clang flag
